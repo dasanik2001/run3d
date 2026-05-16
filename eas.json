@@ -9,6 +9,9 @@
       "distribution": "internal",
       "ios": {
         "simulator": true
+      },
+      "env": {
+        "EAS_NO_VCS": "1"
       }
     },
     "preview": {
@@ -17,7 +20,8 @@
         "simulator": false
       },
       "env": {
-        "EXPO_PUBLIC_AUTH_DEV_BYPASS": "false"
+        "EXPO_PUBLIC_AUTH_DEV_BYPASS": "false",
+        "EAS_NO_VCS": "1"
       }
     },
     "production": {
@@ -27,7 +31,8 @@
         "resourceClass": "m-medium"
       },
       "env": {
-        "EXPO_PUBLIC_AUTH_DEV_BYPASS": "false"
+        "EXPO_PUBLIC_AUTH_DEV_BYPASS": "false",
+        "EAS_NO_VCS": "1"
       }
     }
   },
