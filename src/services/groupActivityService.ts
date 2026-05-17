@@ -1,6 +1,7 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import type { SavedActivity } from '../types/activity';
 import type { GroupMember, GroupSession, LiveMemberLocation } from '../types/group';
+import { GROUP_LEAVE_GRACE_MS } from '../types/group';
 import { type ParticipantRun } from '../types/group';
 import { buildParticipantColorMap } from '../utils/participantColor';
 import { haversineMeters, type TrackPoint } from '../utils/geo';
@@ -169,8 +170,25 @@ export async function joinGroupByCode(
 
   const { session, members } = resolved;
 
-  if (members.some((m) => m.userId === userId)) {
+  const existing = members.find((m) => m.userId === userId);
+  if (existing) {
+    const rejoined = members.map((m) =>
+      m.userId === userId
+        ? {
+            ...m,
+            displayName,
+            joinedAt: Date.now(),
+            leftAt: undefined,
+          }
+        : m,
+    );
+    await cacheGroupLocally(session, rejoined);
     setActiveGroupId(session.id);
+    try {
+      await groupSync.pushGroupToCloud(session, rejoined);
+    } catch (e) {
+      console.warn('[Run3D] group cloud rejoin sync failed', e);
+    }
     return session;
   }
 
@@ -223,19 +241,24 @@ export async function publishLiveLocation(
   void groupSync.publishLiveToCloud(groupId, loc);
 }
 
-export async function fetchLiveLocations(
+function shouldShowLiveLocation(
+  member: GroupMember | undefined,
+  now = Date.now(),
+): boolean {
+  if (!member) return false;
+  if (member.leftAt == null) return true;
+  return now - member.leftAt < GROUP_LEAVE_GRACE_MS;
+}
+
+async function collectLiveLocationsRaw(
   groupId: string,
-  excludeUserId?: string,
 ): Promise<LiveMemberLocation[]> {
   const cloud = await groupSync.fetchLiveFromCloud(groupId);
-  if (cloud.length > 0) {
-    return cloud.filter((l) => l.userId !== excludeUserId);
-  }
+  if (cloud.length > 0) return cloud;
 
   const members = await getGroupMembers(groupId);
   const out: LiveMemberLocation[] = [];
   for (const m of members) {
-    if (m.userId === excludeUserId) continue;
     const loc = await readJson<LiveMemberLocation | null>(
       groupPath(groupId, `live-${m.userId}.json`),
       null,
@@ -243,6 +266,46 @@ export async function fetchLiveLocations(
     if (loc) out.push(loc);
   }
   return out;
+}
+
+export async function fetchLiveLocations(
+  groupId: string,
+  excludeUserId?: string,
+): Promise<LiveMemberLocation[]> {
+  const members = await getGroupMembers(groupId);
+  const memberById = new Map(members.map((m) => [m.userId, m]));
+  const now = Date.now();
+
+  const lives = await collectLiveLocationsRaw(groupId);
+
+  return lives.filter((loc) => {
+    if (excludeUserId && loc.userId === excludeUserId) return false;
+    return shouldShowLiveLocation(memberById.get(loc.userId), now);
+  });
+}
+
+/** Mark a member as left; their map marker disappears after GROUP_LEAVE_GRACE_MS. */
+export async function leaveGroupSession(
+  groupId: string,
+  userId: string,
+): Promise<void> {
+  const session = await getGroupSession(groupId);
+  if (!session) {
+    if (getActiveGroupId() === groupId) clearActiveGroup();
+    return;
+  }
+
+  const members = await getGroupMembers(groupId);
+  const leftAt = Date.now();
+  const next = members.map((m) =>
+    m.userId === userId ? { ...m, leftAt } : m,
+  );
+  await cacheGroupLocally(session, next);
+  await groupSync.markMemberLeftInCloud(groupId, userId, leftAt);
+
+  if (getActiveGroupId() === groupId) {
+    clearActiveGroup();
+  }
 }
 
 export function filterNearbyLive(

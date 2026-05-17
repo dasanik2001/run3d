@@ -62,6 +62,7 @@ export async function pushGroupToCloud(
         display_name: self.displayName,
         activity_id: self.activityId ?? null,
         joined_at: new Date(self.joinedAt).toISOString(),
+        left_at: null,
       },
       { onConflict: 'group_id,user_id' },
     );
@@ -80,6 +81,9 @@ function mapMemberRow(row: Record<string, unknown>): GroupMember {
     displayName: row.display_name as string,
     joinedAt: new Date(row.joined_at as string).getTime(),
     activityId: (row.activity_id as string) ?? undefined,
+    leftAt: row.left_at
+      ? new Date(row.left_at as string).getTime()
+      : undefined,
   };
 }
 
@@ -110,6 +114,7 @@ async function insertOwnMembership(
     user_id: userId,
     display_name: displayName,
     joined_at: new Date().toISOString(),
+    left_at: null,
   });
 
   if (!error) return;
@@ -195,6 +200,35 @@ export async function publishLiveToCloud(
     });
   } catch (e) {
     console.warn('[Run3D] live location push failed', e);
+  }
+}
+
+export async function markMemberLeftInCloud(
+  groupId: string,
+  userId: string,
+  leftAt: number,
+): Promise<void> {
+  if (!isSupabaseConfigured || !isCloudUserId(userId)) return;
+
+  try {
+    const { error } = await supabase
+      .from('group_members')
+      .update({ left_at: new Date(leftAt).toISOString() })
+      .eq('group_id', groupId)
+      .eq('user_id', userId);
+
+    if (error) {
+      const lower = error.message.toLowerCase();
+      if (lower.includes('left_at') && lower.includes('column')) {
+        console.warn(
+          '[Run3D] group_members.left_at missing — run supabase/schema-group-member-left.sql',
+        );
+      } else {
+        console.warn('[Run3D] mark member left failed', error.message);
+      }
+    }
+  } catch (e) {
+    console.warn('[Run3D] mark member left failed', e);
   }
 }
 

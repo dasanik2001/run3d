@@ -10,6 +10,7 @@ import {
   setActiveGroupId,
   setActiveDisplayName,
   clearActiveGroup,
+  leaveGroupSession,
 } from '../services/groupActivityService';
 import type { LiveMemberLocation } from '../types/group';
 import type { TrackPoint } from '../utils/geo';
@@ -74,11 +75,16 @@ export function useGroupActivity(current: TrackPoint | null, isRecording: boolea
   );
 
   const leaveGroup = useCallback(() => {
-    clearActiveGroup();
+    const id = groupId ?? getActiveGroupId();
+    if (id && user?.id) {
+      void leaveGroupSession(id, user.id);
+    } else {
+      clearActiveGroup();
+    }
     setGroupId(null);
     setInviteCode(null);
     setNearbyLive([]);
-  }, []);
+  }, [groupId, user?.id]);
 
   return {
     groupId,

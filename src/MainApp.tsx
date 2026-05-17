@@ -16,6 +16,10 @@ import { ShareActivityCapture } from './components/ShareActivityCapture';
 import { ShareRunButton } from './components/ShareRunButton';
 import { StatsOverlay } from './components/StatsOverlay';
 import { useAuth } from './contexts/AuthContext';
+import {
+  useRegisterShellActions,
+  type ShellActionState,
+} from './contexts/ActivityShellContext';
 import { useActivityTracker } from './hooks/useActivityTracker';
 import { useRecordingSession } from './hooks/useRecordingSession';
 import { useGroupActivity } from './hooks/useGroupActivity';
@@ -37,9 +41,24 @@ type ReplayState = {
 type MainAppProps = {
   onBack?: () => void;
   stackPop?: StackPopControls;
+  /** Hosted inside tab shell — no back-to-modes or stack swipe. */
+  embedded?: boolean;
+  /** Clears the floating tab dock at the bottom of the home shell. */
+  shellBottomInset?: number;
+  /** Clears the account bar at the top of the home shell. */
+  shellTopInset?: number;
+  /** This mode is the selected tab in the home shell. */
+  shellActive?: boolean;
 };
 
-export function MainApp({ onBack, stackPop }: MainAppProps) {
+export function MainApp({
+  onBack,
+  stackPop,
+  embedded,
+  shellBottomInset = 0,
+  shellTopInset = 0,
+  shellActive = false,
+}: MainAppProps) {
   const insets = useSafeAreaInsets();
   const { user, signOut } = useAuth();
   const displayName = user?.email?.split('@')[0] ?? user?.email ?? 'You';
@@ -246,11 +265,98 @@ export function MainApp({ onBack, stackPop }: MainAppProps) {
     !shareActivity &&
     !replayState;
 
+  const hasRoute = points.length > 0;
+
+  const shellActions = useMemo((): ShellActionState => {
+    if (!embedded || !shellActive || replayState) {
+      return { visible: false };
+    }
+    if (status === 'idle') {
+      return {
+        visible: true,
+        primary: {
+          label: isStarting ? 'Starting…' : 'Start navigation',
+          onPress: () => void start(),
+          disabled: isStarting,
+          loading: isStarting,
+          variant: 'primary',
+        },
+        ...(hasRoute
+          ? {
+              link: {
+                label: 'Clear route',
+                onPress: () => void reset(),
+              },
+            }
+          : {}),
+      };
+    }
+    if (status === 'recording') {
+      return {
+        visible: true,
+        secondary: {
+          label: 'Pause',
+          onPress: () => void pause(),
+          variant: 'secondary',
+        },
+        primary: {
+          label: isFinishing ? 'Saving…' : 'Finish',
+          onPress: () => void stop(),
+          disabled: isFinishing,
+          loading: isFinishing,
+          variant: 'danger',
+        },
+      };
+    }
+    if (status === 'paused') {
+      return {
+        visible: true,
+        secondary: {
+          label: 'Resume',
+          onPress: () => void resume(),
+          variant: 'secondary',
+        },
+        primary: {
+          label: isFinishing ? 'Saving…' : 'Finish',
+          onPress: () => void stop(),
+          disabled: isFinishing,
+          loading: isFinishing,
+          variant: 'dangerOutline',
+        },
+      };
+    }
+    return { visible: false };
+  }, [
+    embedded,
+    shellActive,
+    replayState,
+    status,
+    isStarting,
+    isFinishing,
+    hasRoute,
+    start,
+    pause,
+    resume,
+    stop,
+    reset,
+  ]);
+
+  useRegisterShellActions(embedded && shellActive, shellActions, [
+    embedded,
+    shellActive,
+    replayState,
+    status,
+    isStarting,
+    isFinishing,
+    hasRoute,
+  ]);
+
   return (
     <EdgeSwipeBack
       style={styles.root}
       onBack={handleSwipeBack}
-      interactivePop={canStackPop ? stackPop : undefined}
+      enabled={!embedded}
+      interactivePop={!embedded && canStackPop ? stackPop : undefined}
     >
       <StatusBar style="light" />
       <ActivityMap
@@ -275,7 +381,7 @@ export function MainApp({ onBack, stackPop }: MainAppProps) {
           style={[
             styles.headerChrome,
             {
-              paddingTop: insets.top,
+              paddingTop: embedded ? shellTopInset : insets.top,
               paddingLeft: insets.left + 12,
               paddingRight: insets.right + 12,
               backgroundColor: colors.safeAreaChromeDark,
@@ -291,9 +397,9 @@ export function MainApp({ onBack, stackPop }: MainAppProps) {
                 </Pressable>
               )}
               <View pointerEvents="none">
-                <Text style={styles.title}>Run3D</Text>
-                <Text style={styles.subtitle} numberOfLines={1}>
-                  {replayState ? 'Route playback' : 'Track a run'}
+                {/* <Text style={styles.title}>Run3D</Text> */}
+                <Text style={styles.title} numberOfLines={1}>
+                  {replayState ? 'Rewind' : 'Track'}
                 </Text>
               </View>
             </View>
@@ -310,17 +416,19 @@ export function MainApp({ onBack, stackPop }: MainAppProps) {
               >
                 <Text style={styles.historyBtnText}>History</Text>
               </Pressable>
-              <Pressable
-                style={styles.signOutBtn}
-                onPress={() => void handleSignOut()}
-                disabled={signingOut}
-              >
-                {signingOut ? (
-                  <ActivityIndicator size="small" color={colors.tealLight} />
-                ) : (
-                  <Text style={styles.signOutText}>Sign out</Text>
-                )}
-              </Pressable>
+              {!embedded && (
+                <Pressable
+                  style={styles.signOutBtn}
+                  onPress={() => void handleSignOut()}
+                  disabled={signingOut}
+                >
+                  {signingOut ? (
+                    <ActivityIndicator size="small" color={colors.tealLight} />
+                  ) : (
+                    <Text style={styles.signOutText}>Sign out</Text>
+                  )}
+                </Pressable>
+              )}
             </View>
           </View>
         </View>
@@ -329,6 +437,7 @@ export function MainApp({ onBack, stackPop }: MainAppProps) {
           style={{
             paddingLeft: insets.left,
             paddingRight: insets.right,
+            paddingBottom: shellBottomInset,
             flex: 1,
           }}
           pointerEvents="box-none"
@@ -433,7 +542,7 @@ export function MainApp({ onBack, stackPop }: MainAppProps) {
           </>
         )}
 
-        {!replayState && (
+        {!replayState && !embedded && (
           <ControlBar
             status={status}
             isStarting={isStarting}

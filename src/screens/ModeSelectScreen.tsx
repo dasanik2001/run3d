@@ -1,150 +1,188 @@
-import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
-import { StatusBar } from 'expo-status-bar';
-import { Screen } from '../components/Screen';
+import { useCallback, useState } from 'react';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { MainApp } from '../MainApp';
+import { ActivityModePager } from '../components/ActivityModePager';
+import { ModeTabDock } from '../components/ModeTabDock';
+import {
+  ShellActionBar,
+  SHELL_ACTION_BAR_GAP,
+  SHELL_ACTION_BAR_HEIGHT,
+} from '../components/ShellActionBar';
+import { type ModeTabId } from '../components/ModeMotionTabs';
+import { RideApp } from './RideApp';
+import { ActivityShellProvider } from '../contexts/ActivityShellContext';
 import { useAuth } from '../contexts/AuthContext';
+import { useModeTabSwipe } from '../hooks/useModeTabSwipe';
 import { colors } from '../theme';
+import { getTimeGreeting } from '../utils/greeting';
 
-export type AppMode = 'run' | 'ride';
+export type AppMode = ModeTabId;
 
-type Props = {
-  onSelect: (mode: AppMode) => void;
-};
+const DOCK_BOTTOM_GAP = 6;
+const TOP_BAR_BODY = 36;
+const TOP_BAR_CHROME_PAD = 14;
+const TAB_DOCK_HEIGHT = 72;
 
-export function ModeSelectScreen({ onSelect }: Props) {
-  const { user, signOut } = useAuth();
-  const colorScheme = useColorScheme();
-
+export function ActivityHomeScreen() {
   return (
-    <Screen
-      style={styles.safe}
-      topChrome={
-        <Text
-          style={[
-            styles.brand,
-            colorScheme === 'light' && styles.brandOnChrome,
-          ]}
-        >
-          Run3D
-        </Text>
-      }
-    >
-      <StatusBar style={colorScheme === 'light' ? 'dark' : 'light'} />
-      <View style={styles.container}>
-        <Text style={styles.title}>What are you doing today?</Text>
-        <Text style={styles.sub}>{user?.email}</Text>
-
-        <Pressable style={[styles.card, styles.runCard]} onPress={() => onSelect('run')}>
-          <Text style={styles.cardEmoji}>🏃</Text>
-          <Text style={styles.cardTitle}>Track a run</Text>
-          <Text style={styles.cardDesc}>
-            Record your route, stats, playback & share PNG
-          </Text>
-          <View style={styles.cardCta}>
-            <Text style={styles.cardCtaText}>Start tracking</Text>
-          </View>
-        </Pressable>
-
-        <Pressable style={[styles.card, styles.rideCard]} onPress={() => onSelect('ride')}>
-          <Text style={styles.cardEmoji}>🚴</Text>
-          <Text style={styles.cardTitle}>Go for a ride</Text>
-          <Text style={styles.cardDesc}>
-            Navigate to a destination with friends live on the map
-          </Text>
-          <View style={[styles.cardCta, styles.cardCtaRide]}>
-            <Text style={styles.cardCtaText}>Plan a ride</Text>
-          </View>
-        </Pressable>
-
-        <Pressable style={styles.signOut} onPress={() => void signOut()}>
-          <Text style={styles.signOutText}>Sign out</Text>
-        </Pressable>
-      </View>
-    </Screen>
+    <ActivityShellProvider>
+      <ActivityHomeContent />
+    </ActivityShellProvider>
   );
 }
 
+function ActivityHomeContent() {
+  const { user, signOut } = useAuth();
+  const insets = useSafeAreaInsets();
+  const [mode, setMode] = useState<AppMode>('run');
+
+  const switchMode = useCallback((next: AppMode) => {
+    setMode(next);
+  }, []);
+
+  const {
+    panHandlers,
+    translateX,
+    tabPosition,
+    pagerWidth,
+    setPagerWidth,
+    snapToIndex,
+  } = useModeTabSwipe({
+    activeId: mode,
+    onChange: switchMode,
+  });
+
+  const onSelectTabIndex = useCallback(
+    (index: number) => {
+      snapToIndex(index, true, true);
+    },
+    [snapToIndex],
+  );
+
+  const dockBottom = Math.max(insets.bottom, 10) + DOCK_BOTTOM_GAP;
+  const shellActionReserve =
+    SHELL_ACTION_BAR_HEIGHT + SHELL_ACTION_BAR_GAP * 2;
+  const shellBottomInset =
+    dockBottom + TAB_DOCK_HEIGHT + shellActionReserve;
+  const shellTopInset = insets.top + TOP_BAR_BODY + TOP_BAR_CHROME_PAD;
+
+  return (
+    <View style={styles.root}>
+      <ActivityModePager
+        translateX={translateX}
+        pagerWidth={pagerWidth}
+        onLayoutWidth={setPagerWidth}
+      >
+        <MainApp
+          embedded
+          shellActive={mode === 'run'}
+          shellBottomInset={shellBottomInset}
+          shellTopInset={shellTopInset}
+        />
+        <RideApp
+          embedded
+          shellActive={mode === 'ride'}
+          shellBottomInset={shellBottomInset}
+          shellTopInset={shellTopInset}
+        />
+      </ActivityModePager>
+
+      <View
+        style={[
+          styles.topBar,
+          {
+            minHeight: shellTopInset,
+            paddingTop: insets.top + 8,
+            paddingBottom: TOP_BAR_CHROME_PAD,
+            paddingLeft: 12 + insets.left,
+            paddingRight: 12 + insets.right,
+          },
+        ]}
+        pointerEvents="box-none"
+      >
+        <View style={styles.topBarRow} pointerEvents="auto">
+          <Text style={styles.greeting} numberOfLines={1}>
+            {getTimeGreeting()}
+          </Text>
+          <Pressable onPress={() => void signOut()} hitSlop={8}>
+            <Text style={styles.signOutText}>Sign out</Text>
+          </Pressable>
+        </View>
+      </View>
+
+      <View
+        style={[
+          styles.footer,
+          {
+            paddingBottom: dockBottom,
+            paddingLeft: 12 + insets.left,
+            paddingRight: 12 + insets.right,
+          },
+        ]}
+        pointerEvents="box-none"
+      >
+        <ShellActionBar />
+        <ModeTabDock
+          activeId={mode}
+          onChange={switchMode}
+          tabPosition={tabPosition}
+          onSelectIndex={onSelectTabIndex}
+          panHandlers={panHandlers}
+        />
+      </View>
+    </View>
+  );
+}
+
+/** @deprecated Use ActivityHomeScreen */
+export const ModeSelectScreen = ActivityHomeScreen;
+
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bg },
-  container: {
+  root: {
     flex: 1,
-    padding: 24,
-    justifyContent: 'center',
-    gap: 16,
+    backgroundColor: colors.bg,
   },
-  brand: {
-    color: colors.tealLight,
-    fontSize: 14,
-    fontWeight: '800',
-    letterSpacing: 2,
-    textAlign: 'center',
+  topBar: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 0,
+    justifyContent: 'flex-end',
+    backgroundColor: colors.safeAreaChromeDark,
+    zIndex: 20,
+    elevation: 20,
   },
-  brandOnChrome: {
-    color: colors.bg,
-  },
-  title: {
-    color: colors.text,
-    fontSize: 26,
-    fontWeight: '800',
-    textAlign: 'center',
-  },
-  sub: {
-    color: colors.textMuted,
-    fontSize: 13,
-    textAlign: 'center',
-    marginBottom: 8,
-  },
-  card: {
-    borderRadius: 16,
-    padding: 20,
-    borderWidth: 1,
-    gap: 4,
-  },
-  runCard: {
-    backgroundColor: colors.tealDim,
-    borderColor: colors.tealGlow,
-  },
-  rideCard: {
-    backgroundColor: colors.orangeDim,
-    borderColor: colors.orangeGlow,
-  },
-  cardEmoji: {
-    fontSize: 28,
-    marginBottom: 8,
-  },
-  cardTitle: {
-    color: colors.text,
-    fontSize: 20,
-    fontWeight: '800',
-  },
-  cardDesc: {
-    color: colors.textSecondary,
-    fontSize: 14,
-    marginTop: 6,
-    lineHeight: 20,
-  },
-  cardCta: {
-    marginTop: 14,
-    alignSelf: 'flex-start',
-    backgroundColor: colors.orange,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    borderRadius: 10,
-  },
-  cardCtaRide: {
-    backgroundColor: colors.orange,
-  },
-  cardCtaText: {
-    color: colors.textOnOrange,
-    fontSize: 14,
-    fontWeight: '800',
-  },
-  signOut: {
+  topBarRow: {
+    flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 16,
+    justifyContent: 'space-between',
+    gap: 12,
+  },
+  greeting: {
+    flex: 1,
+    color: colors.text,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  footer: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    justifyContent: 'flex-end',
+    backgroundColor: 'transparent',
+    zIndex: 20,
+    elevation: 20,
   },
   signOutText: {
     color: colors.tealLight,
-    fontSize: 14,
+    fontSize: 13,
     fontWeight: '600',
   },
 });

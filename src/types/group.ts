@@ -3,11 +3,16 @@ import type { TrackPoint } from '../utils/geo';
 
 export const NEARBY_THRESHOLD_M = 1000;
 
+/** After leaving a group, live map markers fade out after this grace period. */
+export const GROUP_LEAVE_GRACE_MS = 2 * 60 * 1000;
+
 export type GroupMember = {
   userId: string;
   displayName: string;
   joinedAt: number;
   activityId?: string;
+  /** Set when the member leaves; map marker hidden after GROUP_LEAVE_GRACE_MS. */
+  leftAt?: number;
 };
 
 export type GroupSession = {

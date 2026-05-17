@@ -9,7 +9,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  useWindowDimensions,
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -20,6 +19,10 @@ import { GroupActivityModal } from '../components/GroupActivityModal';
 import { GroupInviteButton, GroupInviteHint } from '../components/GroupInviteButton';
 import { RideMap } from '../components/RideMap';
 import { useAuth } from '../contexts/AuthContext';
+import {
+  useRegisterShellActions,
+  type ShellActionState,
+} from '../contexts/ActivityShellContext';
 import { useGroupActivity } from '../hooks/useGroupActivity';
 import { useRideSession } from '../hooks/useRideSession';
 import {
@@ -35,17 +38,38 @@ const POP_DISTANCE_RATIO = 0.33;
 const POP_VELOCITY = 0.4;
 const SETUP_HEADER_BODY = 58;
 const SETUP_SHEET_FRACTION = 0.5;
+/** Matches shell footer / Start navigation horizontal inset. */
+const SETUP_SHEET_PAD_H = 12;
+const SETUP_SHEET_PAD_TOP = 4;
+const SETUP_SHEET_PAD_INNER = 16;
+const SETUP_SHEET_GAP = 10;
 
 type Props = {
-  onBack: () => void;
-  stackPop: StackPopControls;
+  onBack?: () => void;
+  stackPop?: StackPopControls;
+  /** Hosted inside tab shell — no back-to-modes or parent stack swipe. */
+  embedded?: boolean;
+  shellBottomInset?: number;
+  shellTopInset?: number;
+  shellActive?: boolean;
 };
 
-export function RideApp({ onBack, stackPop }: Props) {
+export function RideApp({
+  onBack,
+  stackPop,
+  embedded,
+  shellBottomInset = 0,
+  shellTopInset = 0,
+  shellActive = false,
+}: Props) {
   const insets = useSafeAreaInsets();
-  const { height: windowHeight } = useWindowDimensions();
-  const setupHeaderH = insets.top + SETUP_HEADER_BODY;
-  const setupBodyH = Math.max(0, windowHeight - setupHeaderH);
+  const [layoutHeight, setLayoutHeight] = useState(0);
+  const setupHeaderH =
+    (embedded ? shellTopInset : insets.top) + SETUP_HEADER_BODY;
+  const setupBodyH = Math.max(
+    0,
+    (layoutHeight > 0 ? layoutHeight : 0) - setupHeaderH,
+  );
   const setupSheetH = setupBodyH * SETUP_SHEET_FRACTION;
   const setupScrollRef = useRef<ScrollView>(null);
   const keyboardLift = useRef(new Animated.Value(0)).current;
@@ -183,15 +207,70 @@ export function RideApp({ onBack, stackPop }: Props) {
       endRideAnimated();
       return;
     }
-    onBack();
+    onBack?.();
   }, [groupModalOpen, ride.phase, navLayerVisible, endRideAnimated, onBack]);
 
   const canInteractivePop = !groupModalOpen;
   const interactivePop = canInteractivePop
     ? ride.phase === 'navigating' || navLayerVisible
       ? phaseStackPop
-      : stackPop
+      : embedded
+        ? undefined
+        : stackPop
     : undefined;
+
+  const shellActions = useMemo((): ShellActionState => {
+    if (!embedded || !shellActive) {
+      return { visible: false };
+    }
+    if (ride.phase === 'navigating' || navLayerVisible) {
+      return {
+        visible: true,
+        primary: {
+          label: 'End ride',
+          onPress: endRideAnimated,
+          variant: 'danger',
+        },
+      };
+    }
+    if (ride.phase === 'setup') {
+      return {
+        visible: true,
+        primary: {
+          label: groupId ? 'Start ride for group' : 'Start navigation',
+          onPress: () => void ride.beginNavigation(),
+          disabled: ride.loading || !ride.destination || !ride.start,
+          loading: ride.loading,
+          variant: 'primary',
+        },
+      };
+    }
+    return { visible: false };
+  }, [
+    embedded,
+    shellActive,
+    ride.phase,
+    ride.loading,
+    ride.destination,
+    ride.start,
+    ride.beginNavigation,
+    navLayerVisible,
+    groupId,
+    endRideAnimated,
+  ]);
+
+  useRegisterShellActions(embedded && shellActive, shellActions, [
+    embedded,
+    shellActive,
+    ride.phase,
+    ride.loading,
+    ride.destination?.latitude,
+    ride.destination?.longitude,
+    ride.start?.latitude,
+    ride.start?.longitude,
+    navLayerVisible,
+    groupId,
+  ]);
 
   const setupTranslateX = navProgress.interpolate({
     inputRange: [0, 1],
@@ -226,7 +305,7 @@ export function RideApp({ onBack, stackPop }: Props) {
           style={[
             styles.setupHeaderChrome,
             {
-              paddingTop: insets.top,
+              paddingTop: embedded ? shellTopInset : insets.top,
               paddingLeft: insets.left + 12,
               paddingRight: insets.right + 12,
             },
@@ -234,10 +313,14 @@ export function RideApp({ onBack, stackPop }: Props) {
           pointerEvents="auto"
         >
           <View style={styles.header}>
-            <Pressable onPress={onBack} hitSlop={12}>
-              <Text style={styles.back}>← Back</Text>
-            </Pressable>
-            <Text style={styles.headerTitle}>Go for a ride</Text>
+            {!embedded && onBack ? (
+              <Pressable onPress={onBack} hitSlop={12}>
+                <Text style={styles.back}>← Back</Text>
+              </Pressable>
+            ) : (
+              <View style={styles.headerSpacer} />
+            )}
+            <Text style={styles.headerTitle}>Ready to ?</Text>
             <GroupInviteButton
               groupId={groupId}
               onPress={() => setGroupModalOpen(true)}
@@ -253,8 +336,10 @@ export function RideApp({ onBack, stackPop }: Props) {
             {
               height: setupSheetH,
               bottom: keyboardLift,
-              paddingLeft: insets.left,
-              paddingRight: insets.right,
+              left: SETUP_SHEET_PAD_H + insets.left,
+              right: SETUP_SHEET_PAD_H + insets.right,
+              marginBottom: shellBottomInset,
+              marginTop: SETUP_SHEET_PAD_TOP,
             },
           ]}
           pointerEvents="box-none"
@@ -264,11 +349,7 @@ export function RideApp({ onBack, stackPop }: Props) {
             style={styles.setupScroll}
             contentContainerStyle={[
               styles.setupScrollContent,
-              {
-                paddingLeft: 16,
-                paddingRight: 16,
-                paddingBottom: Math.max(insets.bottom, 12) + 8,
-              },
+              styles.setupScrollContentPad,
             ]}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
@@ -276,18 +357,27 @@ export function RideApp({ onBack, stackPop }: Props) {
             bounces={false}
             nestedScrollEnabled
           >
-          <View style={styles.panelCard}>
+          <View style={[styles.panelCard, styles.routeFieldCard, styles.setupSheetItem]}>
             <Text style={styles.startLabel}>Start</Text>
             <Text style={styles.startValue}>Current location</Text>
-            <Pressable onPress={() => void ride.refreshStart()}>
+            <Pressable
+              style={styles.refreshBtn}
+              onPress={() => void ride.refreshStart()}
+            >
               <Text style={styles.refresh}>Refresh GPS</Text>
             </Pressable>
           </View>
 
-          <GroupInviteHint groupId={groupId} inviteCode={inviteCode} />
+          <GroupInviteHint
+            groupId={groupId}
+            inviteCode={inviteCode}
+            variant="sheet"
+          />
 
           {ride.isGroupDestination && ride.groupPlan && (
-            <View style={[styles.panelCard, styles.groupDestBanner]}>
+            <View
+              style={[styles.panelCard, styles.groupDestBanner, styles.setupSheetItem]}
+            >
               <Text style={styles.groupDestTitle}>Group destination</Text>
               <Text style={styles.groupDestSub} numberOfLines={2}>
                 Set by {ride.groupPlan.setByName}
@@ -298,7 +388,7 @@ export function RideApp({ onBack, stackPop }: Props) {
             </View>
           )}
 
-          <View style={styles.panelCard}>
+          <View style={[styles.panelCard, styles.routeFieldCard, styles.setupSheetItem]}>
             <DestinationSearch
               currentLocation={ride.start}
               onSelect={ride.setDestination}
@@ -307,21 +397,25 @@ export function RideApp({ onBack, stackPop }: Props) {
             />
           </View>
 
-          {ride.error && <Text style={styles.error}>{ride.error}</Text>}
+          {ride.error ? (
+            <Text style={[styles.error, styles.setupSheetItem]}>{ride.error}</Text>
+          ) : null}
 
-          <Pressable
-            style={[styles.startBtn, ride.loading && styles.disabled]}
-            disabled={ride.loading || !ride.destination || !ride.start}
-            onPress={() => void ride.beginNavigation()}
-          >
-            {ride.loading ? (
-              <ActivityIndicator color={colors.textOnOrange} />
-            ) : (
-              <Text style={styles.startBtnText}>
-                {groupId ? 'Start ride for group' : 'Start navigation'}
-              </Text>
-            )}
-          </Pressable>
+          {!embedded && (
+            <Pressable
+              style={[styles.startBtn, styles.setupSheetItem, ride.loading && styles.disabled]}
+              disabled={ride.loading || !ride.destination || !ride.start}
+              onPress={() => void ride.beginNavigation()}
+            >
+              {ride.loading ? (
+                <ActivityIndicator color={colors.textOnOrange} />
+              ) : (
+                <Text style={styles.startBtnText}>
+                  {groupId ? 'Start ride for group' : 'Start navigation'}
+                </Text>
+              )}
+            </Pressable>
+          )}
           </ScrollView>
         </Animated.View>
       </View>
@@ -358,9 +452,13 @@ export function RideApp({ onBack, stackPop }: Props) {
           pointerEvents="box-none"
         >
           <View style={styles.navHeader}>
-            <Pressable onPress={endRideAnimated} hitSlop={12}>
-              <Text style={styles.end}>End ride</Text>
-            </Pressable>
+            {embedded ? (
+              <View style={styles.headerSpacer} />
+            ) : (
+              <Pressable onPress={endRideAnimated} hitSlop={12}>
+                <Text style={styles.end}>End ride</Text>
+              </Pressable>
+            )}
             <GroupInviteButton
               groupId={groupId}
               onPress={() => setGroupModalOpen(true)}
@@ -413,7 +511,9 @@ export function RideApp({ onBack, stackPop }: Props) {
     <EdgeSwipeBack
       style={styles.root}
       onBack={handleSwipeBack}
+      enabled={!embedded || ride.phase === 'navigating' || navLayerVisible}
       interactivePop={interactivePop}
+      onLayout={(e) => setLayoutHeight(e.nativeEvent.layout.height)}
     >
       <StatusBar style="light" />
       <View style={styles.stack}>
@@ -480,38 +580,48 @@ const styles = StyleSheet.create({
     flex: 1,
     minHeight: 0,
   },
-  /** 50% form sheet — lifts above keyboard when typing */
+  /** 50% form sheet — inset like shell Start navigation button */
   setupBottom: {
     position: 'absolute',
-    left: 0,
-    right: 0,
     overflow: 'hidden',
     backgroundColor: colors.bg,
-    borderTopLeftRadius: 16,
-    borderTopRightRadius: 16,
-    borderTopWidth: 1,
+    borderRadius: 14,
+    borderWidth: 1,
     borderColor: colors.border,
   },
   setupScroll: {
     flex: 1,
   },
   setupScrollContent: {
-    paddingTop: 8,
-    gap: 10,
+    gap: SETUP_SHEET_GAP,
     flexGrow: 1,
+  },
+  setupScrollContentPad: {
+    paddingTop: SETUP_SHEET_PAD_INNER,
+    paddingBottom: SETUP_SHEET_PAD_INNER,
+    paddingHorizontal: SETUP_SHEET_PAD_INNER,
+  },
+  setupSheetItem: {
+    marginTop: 0,
   },
   panelCard: {
     backgroundColor: 'rgba(11, 30, 34, 0.92)',
     borderRadius: 14,
-    padding: 14,
+    paddingVertical: SETUP_SHEET_PAD_INNER,
+    paddingHorizontal: SETUP_SHEET_PAD_INNER,
     borderWidth: 1,
     borderColor: colors.border,
+  },
+  routeFieldCard: {
+    borderRadius: 14,
+    overflow: 'hidden',
   },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  headerSpacer: { width: 56 },
   back: { color: colors.tealLight, fontSize: 16, fontWeight: '600' },
   headerTitle: { color: colors.text, fontSize: 18, fontWeight: '800' },
   startLabel: {
@@ -519,9 +629,24 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
     textTransform: 'uppercase',
+    marginBottom: 6,
   },
-  startValue: { color: colors.text, fontSize: 16, fontWeight: '600', marginTop: 4 },
-  refresh: { color: colors.tealLight, fontSize: 13, marginTop: 8, fontWeight: '600' },
+  startValue: {
+    color: colors.text,
+    fontSize: 16,
+    fontWeight: '600',
+    marginBottom: 4,
+  },
+  refreshBtn: {
+    alignSelf: 'flex-start',
+    marginTop: 4,
+    paddingVertical: 4,
+  },
+  refresh: {
+    color: colors.tealLight,
+    fontSize: 13,
+    fontWeight: '600',
+  },
   groupDestBanner: {
     backgroundColor: 'rgba(249, 115, 22, 0.22)',
     borderColor: colors.orangeGlow,
@@ -542,10 +667,11 @@ const styles = StyleSheet.create({
   error: {
     color: '#fecdd3',
     textAlign: 'center',
-    marginBottom: 4,
+    paddingVertical: 8,
+    paddingHorizontal: SETUP_SHEET_PAD_INNER,
   },
   startBtn: {
-    marginTop: 4,
+    marginTop: SETUP_SHEET_PAD_TOP,
     backgroundColor: colors.orange,
     paddingVertical: 16,
     borderRadius: 14,

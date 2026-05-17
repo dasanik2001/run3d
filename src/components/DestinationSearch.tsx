@@ -173,13 +173,14 @@ const styles = StyleSheet.create({
   },
   wrapOverlay: {
     flexGrow: 0,
+    marginHorizontal: 0,
   },
   label: {
     color: colors.textMuted,
     fontSize: 12,
     fontWeight: '600',
     textTransform: 'uppercase',
-    marginBottom: 8,
+    marginBottom: 10,
   },
   input: {
     backgroundColor: colors.bg,
@@ -237,7 +238,8 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   list: {
-    marginTop: 8,
+    marginTop: 10,
+    marginBottom: 4,
   },
   row: {
     flexDirection: 'row',

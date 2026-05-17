@@ -26,13 +26,22 @@ type HintProps = {
   inviteCode: string | null;
   /** Optional suffix, e.g. "Alex nearby" */
   suffix?: string;
+  /** Inside ride setup sheet — no extra horizontal margin. */
+  variant?: 'default' | 'sheet';
 };
 
-export function GroupInviteHint({ groupId, inviteCode, suffix }: HintProps) {
+export function GroupInviteHint({
+  groupId,
+  inviteCode,
+  suffix,
+  variant = 'default',
+}: HintProps) {
   if (!groupId || !inviteCode) return null;
 
   return (
-    <View style={styles.hintWrap}>
+    <View
+      style={[styles.hintWrap, variant === 'sheet' && styles.hintWrapSheet]}
+    >
       <Text style={styles.hint}>
         Group active · code {inviteCode}
         {suffix ? ` · ${suffix}` : ''}
@@ -69,6 +78,12 @@ const styles = StyleSheet.create({
   hintWrap: {
     marginHorizontal: 16,
     marginBottom: 8,
+  },
+  hintWrapSheet: {
+    marginHorizontal: 0,
+    marginBottom: 0,
+    paddingVertical: 4,
+    paddingHorizontal: 4,
   },
   hint: {
     color: colors.textSecondary,
