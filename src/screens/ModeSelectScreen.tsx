@@ -1,4 +1,6 @@
-import { Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, useColorScheme, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { Screen } from '../components/Screen';
 import { useAuth } from '../contexts/AuthContext';
 import { colors } from '../theme';
 
@@ -10,11 +12,24 @@ type Props = {
 
 export function ModeSelectScreen({ onSelect }: Props) {
   const { user, signOut } = useAuth();
+  const colorScheme = useColorScheme();
 
   return (
-    <SafeAreaView style={styles.safe}>
+    <Screen
+      style={styles.safe}
+      topChrome={
+        <Text
+          style={[
+            styles.brand,
+            colorScheme === 'light' && styles.brandOnChrome,
+          ]}
+        >
+          Run3D
+        </Text>
+      }
+    >
+      <StatusBar style={colorScheme === 'light' ? 'dark' : 'light'} />
       <View style={styles.container}>
-        <Text style={styles.brand}>Run3D</Text>
         <Text style={styles.title}>What are you doing today?</Text>
         <Text style={styles.sub}>{user?.email}</Text>
 
@@ -44,7 +59,7 @@ export function ModeSelectScreen({ onSelect }: Props) {
           <Text style={styles.signOutText}>Sign out</Text>
         </Pressable>
       </View>
-    </SafeAreaView>
+    </Screen>
   );
 }
 
@@ -62,6 +77,9 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: 2,
     textAlign: 'center',
+  },
+  brandOnChrome: {
+    color: colors.bg,
   },
   title: {
     color: colors.text,

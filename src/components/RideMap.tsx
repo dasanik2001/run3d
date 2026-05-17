@@ -1,18 +1,24 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MapView, {
   Marker,
   Polyline,
   PROVIDER_DEFAULT,
-  UrlTile,
+  PROVIDER_GOOGLE,
   type MapView as MapViewType,
 } from 'react-native-maps';
 import type { PeerMapMarker } from '../types/group';
 import type { LatLng } from '../utils/geo';
 import { bearingDegrees } from '../utils/geo';
 import { colors } from '../theme';
-
-const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+import {
+  getGoogleMapProviderProps,
+  getMapType,
+  MAP_USER_INTERFACE_STYLE,
+} from '../utils/mapAppearance';
+import { hasAndroidMapsApiKey } from '../utils/mapsConfig';
+import { MapUnavailable } from './MapUnavailable';
 
 type Props = {
   start: LatLng;
@@ -35,6 +41,7 @@ export function RideMap({
   navigating,
   userMarkerColor = colors.mapRouteRide,
 }: Props) {
+  const insets = useSafeAreaInsets();
   const mapRef = useRef<MapViewType>(null);
   const [followUser, setFollowUser] = useState(true);
   const isAnimatingRef = useRef(false);
@@ -99,12 +106,20 @@ export function RideMap({
     if (!isAnimatingRef.current) setFollowUser(false);
   };
 
+  if (!hasAndroidMapsApiKey()) {
+    return (
+      <View style={styles.container}>
+        <MapUnavailable title="Navigation map unavailable" />
+      </View>
+    );
+  }
+
   return (
     <View style={styles.container}>
       <MapView
         ref={mapRef}
         style={StyleSheet.absoluteFill}
-        provider={PROVIDER_DEFAULT}
+        provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : PROVIDER_DEFAULT}
         initialRegion={{
           latitude: start.latitude,
           longitude: start.longitude,
@@ -117,11 +132,10 @@ export function RideMap({
         rotateEnabled
         pitchEnabled
         onPanDrag={markMoved}
-        mapType={Platform.OS === 'ios' ? 'mutedStandard' : 'standard'}
+        mapType={getMapType()}
+        userInterfaceStyle={MAP_USER_INTERFACE_STYLE}
+        {...getGoogleMapProviderProps()}
       >
-        {Platform.OS === 'android' && (
-          <UrlTile urlTemplate={OSM_TILE_URL} maximumZ={19} zIndex={-1} />
-        )}
         {route.length >= 2 && (
           <Polyline
             coordinates={route}
@@ -160,8 +174,12 @@ export function RideMap({
           </Marker>
         ))}
       </MapView>
+      <View style={styles.mapVignette} pointerEvents="none" />
       {!followUser && userLocation && (
-        <Pressable style={styles.recenter} onPress={() => setFollowUser(true)}>
+        <Pressable
+          style={[styles.recenter, { bottom: 180 + insets.bottom }]}
+          onPress={() => setFollowUser(true)}
+        >
           <Text style={styles.recenterText}>Recenter</Text>
         </Pressable>
       )}
@@ -170,7 +188,13 @@ export function RideMap({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1 },
+  container: { flex: 1, backgroundColor: colors.bg },
+  mapVignette: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(7, 20, 23, 0.12)',
+    borderTopWidth: 100,
+    borderTopColor: 'rgba(7, 20, 23, 0.45)',
+  },
   userDotOuter: {
     width: 24,
     height: 24,
@@ -208,7 +232,7 @@ const styles = StyleSheet.create({
   recenter: {
     position: 'absolute',
     right: 16,
-    bottom: 180,
+    bottom: 0,
     backgroundColor: 'rgba(11, 30, 34, 0.9)',
     paddingHorizontal: 14,
     paddingVertical: 10,

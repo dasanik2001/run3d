@@ -4,12 +4,12 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  SafeAreaView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from 'react-native';
+import { Screen } from '../components/Screen';
 import { useAuth } from '../contexts/AuthContext';
 import { colors } from '../theme';
 import { EdgeSwipeBack } from '../components/EdgeSwipeBack';
@@ -28,7 +28,7 @@ export function AuthScreen() {
 
   if (!isConfigured) {
     return (
-      <SafeAreaView style={styles.safe}>
+      <Screen style={styles.safe}>
         <View style={styles.container}>
           <Text style={styles.title}>Setup required</Text>
           <Text style={styles.hint}>
@@ -43,7 +43,7 @@ export function AuthScreen() {
             enable Email auth, and restart Expo with `npx expo start -c`.
           </Text>
         </View>
-      </SafeAreaView>
+      </Screen>
     );
   }
 
@@ -92,7 +92,7 @@ export function AuthScreen() {
       enabled={step === 'code'}
       onBack={goToEmailStep}
     >
-    <SafeAreaView style={styles.safe}>
+    <Screen style={styles.safe}>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -182,7 +182,7 @@ export function AuthScreen() {
           )}
         </View>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </Screen>
     </EdgeSwipeBack>
   );
 }

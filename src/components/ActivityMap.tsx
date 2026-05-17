@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import MapView, {
   Marker,
   Polyline,
   PROVIDER_DEFAULT,
-  UrlTile,
+  PROVIDER_GOOGLE,
   type MapView as MapViewType,
 } from 'react-native-maps';
 import type { ActivityStatus } from '../types/activity';
@@ -13,12 +14,17 @@ import type { TrackPoint } from '../utils/geo';
 import { bearingDegrees } from '../utils/geo';
 import { getPlaybackHeading } from '../utils/playback';
 import { colors } from '../theme';
+import {
+  getGoogleMapProviderProps,
+  getMapType,
+  MAP_USER_INTERFACE_STYLE,
+} from '../utils/mapAppearance';
+import { hasAndroidMapsApiKey } from '../utils/mapsConfig';
+import { MapUnavailable } from './MapUnavailable';
 
 const CAMERA_PITCH = 58;
 const CAMERA_ALTITUDE_IOS = 420;
 const CAMERA_ZOOM_ANDROID = 17;
-const OSM_TILE_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
-
 type Props = {
   points: TrackPoint[];
   current: TrackPoint | null;
@@ -42,6 +48,7 @@ export function ActivityMap({
   playback,
   peerMarkers = [],
 }: Props) {
+  const insets = useSafeAreaInsets();
   const mapRef = useRef<MapViewType>(null);
   const isAnimatingRef = useRef(false);
   const [followUser, setFollowUser] = useState(true);
@@ -144,14 +151,20 @@ export function ActivityMap({
     return () => clearTimeout(id);
   }, [cameraAnchor, heading, followUser, buildCamera, isPlayback, playback?.playbackIndex]);
 
-  const showOsmTiles = Platform.OS === 'android';
+  if (!hasAndroidMapsApiKey()) {
+    return (
+      <View style={styles.container}>
+        <MapUnavailable />
+      </View>
+    );
+  }
 
   return (
     <View style={styles.container}>
       <MapView
         ref={mapRef}
         style={StyleSheet.absoluteFill}
-        provider={PROVIDER_DEFAULT}
+        provider={Platform.OS === 'android' ? PROVIDER_GOOGLE : PROVIDER_DEFAULT}
         initialRegion={initialRegion}
         showsUserLocation={
           !isPlayback && (status === 'idle' || status === 'paused')
@@ -160,20 +173,14 @@ export function ActivityMap({
         showsCompass
         rotateEnabled
         pitchEnabled
-        mapType={Platform.OS === 'ios' ? 'mutedStandard' : 'standard'}
+        mapType={getMapType()}
+        userInterfaceStyle={MAP_USER_INTERFACE_STYLE}
+        {...getGoogleMapProviderProps()}
         onPanDrag={markMapMoved}
         onRegionChangeComplete={(_region, details) => {
           if (details?.isGesture) markMapMoved();
         }}
       >
-        {showOsmTiles && (
-          <UrlTile
-            urlTemplate={OSM_TILE_URL}
-            maximumZ={19}
-            flipY={false}
-            zIndex={-1}
-          />
-        )}
         {routeCoords.length >= 2 && (
           <Polyline
             coordinates={routeCoords}
@@ -227,7 +234,7 @@ export function ActivityMap({
       <View style={styles.vignette} pointerEvents="none" />
       {cameraAnchor && !followUser && !isPlayback && (
         <Pressable
-          style={styles.recenterBtn}
+          style={[styles.recenterBtn, { bottom: 128 + insets.bottom }]}
           onPress={recenter}
           accessibilityRole="button"
           accessibilityLabel="Recenter on my location"
@@ -249,8 +256,9 @@ const styles = StyleSheet.create({
   },
   vignette: {
     ...StyleSheet.absoluteFillObject,
-    borderTopWidth: 80,
-    borderTopColor: 'rgba(11, 30, 34, 0.35)',
+    backgroundColor: 'rgba(7, 20, 23, 0.12)',
+    borderTopWidth: 100,
+    borderTopColor: 'rgba(7, 20, 23, 0.45)',
   },
   dotOuter: {
     width: 22,
@@ -292,7 +300,7 @@ const styles = StyleSheet.create({
   recenterBtn: {
     position: 'absolute',
     right: 16,
-    bottom: 128,
+    bottom: 0,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 8,

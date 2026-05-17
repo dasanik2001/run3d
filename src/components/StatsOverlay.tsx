@@ -45,7 +45,12 @@ export function StatsOverlay({
       : stats.durationSec;
 
   return (
-    <View style={styles.panel}>
+    <View
+      style={[
+        styles.panel,
+        { top: 8, left: 16, right: 16 },
+      ]}
+    >
       <View style={styles.row}>
         <Stat label="Distance" value={formatDistance(stats.distanceM)} large />
         <Stat label="Time" value={formatDuration(durationSec)} large />
@@ -92,9 +97,6 @@ function Stat({
 const styles = StyleSheet.create({
   panel: {
     position: 'absolute',
-    top: 56,
-    left: 16,
-    right: 16,
     backgroundColor: 'rgba(11, 30, 34, 0.9)',
     borderRadius: 16,
     padding: 16,

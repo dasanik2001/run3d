@@ -1,4 +1,4 @@
-import { Animated, StyleSheet, View } from 'react-native';
+import { Animated, StyleSheet, useColorScheme, View } from 'react-native';
 import { MainApp } from '../MainApp';
 import { ModeSelectScreen } from '../screens/ModeSelectScreen';
 import { RideApp } from '../screens/RideApp';
@@ -6,6 +6,10 @@ import { colors } from '../theme';
 import { useActivityStackTransition } from './useActivityStackTransition';
 
 export function RootActivityNavigator() {
+  const colorScheme = useColorScheme();
+  const chromeBg =
+    colorScheme === 'light' ? colors.safeAreaChromeLight : colors.safeAreaChromeDark;
+
   const {
     renderedRoute,
     push,
@@ -17,7 +21,7 @@ export function RootActivityNavigator() {
   } = useActivityStackTransition();
 
   return (
-    <View style={styles.root}>
+    <View style={[styles.root, { backgroundColor: chromeBg }]}>
       <Animated.View
         style={[
           styles.layer,
@@ -55,7 +59,6 @@ export function RootActivityNavigator() {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: colors.bg,
     overflow: 'hidden',
   },
   layer: {

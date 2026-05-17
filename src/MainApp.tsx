@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, SafeAreaView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityHistoryModal } from './components/ActivityHistoryModal';
 import { ActivityMap } from './components/ActivityMap';
@@ -39,6 +40,7 @@ type MainAppProps = {
 };
 
 export function MainApp({ onBack, stackPop }: MainAppProps) {
+  const insets = useSafeAreaInsets();
   const { user, signOut } = useAuth();
   const displayName = user?.email?.split('@')[0] ?? user?.email ?? 'You';
   const session = useRecordingSession();
@@ -268,48 +270,69 @@ export function MainApp({ onBack, stackPop }: MainAppProps) {
         }
         peerMarkers={replayState ? replayPeerMarkers : livePeerMarkers}
       />
-      <SafeAreaView style={styles.overlay} pointerEvents="box-none">
-        <View style={styles.headerRow}>
-          <View style={styles.header} pointerEvents="box-none">
-            {onBack && (
-              <Pressable style={styles.backBtn} onPress={onBack}>
-                <Text style={styles.backText}>← Modes</Text>
-              </Pressable>
-            )}
-            <View pointerEvents="none">
-              <Text style={styles.title}>Run3D</Text>
-              <Text style={styles.subtitle} numberOfLines={1}>
-                {replayState ? 'Route playback' : 'Track a run'}
-              </Text>
-            </View>
-          </View>
-          <View style={styles.headerActions}>
-            {!replayState && (
-              <GroupInviteButton
-                groupId={groupId}
-                onPress={() => setGroupModalOpen(true)}
-              />
-            )}
-            <Pressable
-              style={styles.historyBtn}
-              onPress={() => setHistoryOpen(true)}
-            >
-              <Text style={styles.historyBtnText}>History</Text>
-            </Pressable>
-            <Pressable
-              style={styles.signOutBtn}
-              onPress={() => void handleSignOut()}
-              disabled={signingOut}
-            >
-              {signingOut ? (
-                <ActivityIndicator size="small" color={colors.tealLight} />
-              ) : (
-                <Text style={styles.signOutText}>Sign out</Text>
+      <View style={styles.overlay} pointerEvents="box-none">
+        <View
+          style={[
+            styles.headerChrome,
+            {
+              paddingTop: insets.top,
+              paddingLeft: insets.left + 12,
+              paddingRight: insets.right + 12,
+              backgroundColor: colors.safeAreaChromeDark,
+            },
+          ]}
+          pointerEvents="box-none"
+        >
+          <View style={styles.headerRow}>
+            <View style={styles.header} pointerEvents="box-none">
+              {onBack && (
+                <Pressable style={styles.backBtn} onPress={onBack}>
+                  <Text style={styles.backText}>← Modes</Text>
+                </Pressable>
               )}
-            </Pressable>
+              <View pointerEvents="none">
+                <Text style={styles.title}>Run3D</Text>
+                <Text style={styles.subtitle} numberOfLines={1}>
+                  {replayState ? 'Route playback' : 'Track a run'}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.headerActions}>
+              {!replayState && (
+                <GroupInviteButton
+                  groupId={groupId}
+                  onPress={() => setGroupModalOpen(true)}
+                />
+              )}
+              <Pressable
+                style={styles.historyBtn}
+                onPress={() => setHistoryOpen(true)}
+              >
+                <Text style={styles.historyBtnText}>History</Text>
+              </Pressable>
+              <Pressable
+                style={styles.signOutBtn}
+                onPress={() => void handleSignOut()}
+                disabled={signingOut}
+              >
+                {signingOut ? (
+                  <ActivityIndicator size="small" color={colors.tealLight} />
+                ) : (
+                  <Text style={styles.signOutText}>Sign out</Text>
+                )}
+              </Pressable>
+            </View>
           </View>
         </View>
 
+        <View
+          style={{
+            paddingLeft: insets.left,
+            paddingRight: insets.right,
+            flex: 1,
+          }}
+          pointerEvents="box-none"
+        >
         {replayState && (
           <>
             <View style={styles.replayBanner}>
@@ -423,7 +446,8 @@ export function MainApp({ onBack, stackPop }: MainAppProps) {
             hasRoute={points.length > 0}
           />
         )}
-      </SafeAreaView>
+        </View>
+      </View>
 
       <ActivityHistoryModal
         visible={historyOpen}
@@ -458,17 +482,21 @@ const styles = StyleSheet.create({
   },
   overlay: {
     ...StyleSheet.absoluteFillObject,
+    flexDirection: 'column',
+  },
+  headerChrome: {
+    width: '100%',
+    paddingBottom: 12,
   },
   headerRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'flex-end',
     justifyContent: 'space-between',
-    paddingRight: 8,
   },
   header: {
     flex: 1,
-    paddingHorizontal: 20,
-    paddingTop: 8,
+    paddingRight: 8,
+    minWidth: 0,
   },
   backBtn: {
     marginBottom: 4,
@@ -482,10 +510,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 6,
-    marginTop: 12,
-    paddingRight: 4,
-    maxWidth: 200,
     justifyContent: 'flex-end',
+    alignItems: 'flex-end',
+    alignSelf: 'flex-end',
+    flexShrink: 0,
   },
   title: {
     color: colors.text,

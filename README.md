@@ -10,7 +10,7 @@ Compatible with the current **Expo Go** app from the App Store (SDK 54).
 - Real-time route polyline on the map
 - 3D perspective: camera **pitch ~58°** and **heading** follow your direction of travel
 - **iOS**: Apple Maps (`mutedStandard`) with 3D buildings in supported areas
-- **Android**: OpenStreetMap tiles (free) via `UrlTile`
+- **Android**: Google Maps (requires free API key in EAS secrets)
 - Start / Pause / Resume / Finish controls
 - **Saves finished activities** per account (local + Supabase cloud)
 - **Email magic code** sign-in (no password)
@@ -180,7 +180,8 @@ run3d/
 ## Map data notes
 
 - **iOS** uses Apple Maps (no API key; subject to Apple terms).
-- **Android** uses [OpenStreetMap](https://www.openstreetmap.org/copyright) raster tiles for development. For production at scale, use a tile provider with explicit licensing (MapLibre, MapTiler free tier, etc.).
+- **Android** uses Google Maps via `EXPO_PUBLIC_GOOGLE_MAPS_API_KEY` (free tier credit on Google Cloud). Do not use OSM’s `tile.openstreetmap.org` in the app — it is blocked by their tile usage policy.
+- Place search may use Nominatim/Photon with low-volume, identified requests only.
 
 ## App Store (iOS)
 

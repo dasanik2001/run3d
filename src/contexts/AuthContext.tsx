@@ -65,23 +65,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     void (async () => {
-      const storedDev = devBypass ? await loadDevUser() : null;
-      if (storedDev) {
-        setDevUser(storedDev);
-        await bindUserData(storedDev);
-        setLoading(false);
-        return;
-      }
+      try {
+        const storedDev = devBypass ? await loadDevUser() : null;
+        if (storedDev) {
+          setDevUser(storedDev);
+          await bindUserData(storedDev);
+          return;
+        }
 
-      if (!isSupabaseConfigured) {
-        setLoading(false);
-        return;
-      }
+        if (!isSupabaseConfigured) {
+          return;
+        }
 
-      const { data } = await supabase.auth.getSession();
-      setSession(data.session);
-      await bindUserData(data.session?.user ?? null);
-      setLoading(false);
+        const { data, error } = await supabase.auth.getSession();
+        if (error) {
+          console.warn('[Run3D] getSession failed', error.message);
+          return;
+        }
+        setSession(data.session);
+        await bindUserData(data.session?.user ?? null);
+      } catch (e) {
+        console.warn('[Run3D] auth init failed', e);
+      } finally {
+        setLoading(false);
+      }
     })();
   }, [devBypass]);
 

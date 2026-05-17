@@ -1,18 +1,29 @@
 /** @type {import('expo/config').ExpoConfig} */
+const easProjectId = '95fec5c8-7430-49d4-82a3-4e1a25e51e17';
+
 module.exports = {
   name: 'Run3D',
   slug: 'run3d',
   version: '1.0.0',
   orientation: 'portrait',
   icon: './assets/icon.png',
-  userInterfaceStyle: 'dark',
+  userInterfaceStyle: 'automatic',
   newArchEnabled: false,
+  runtimeVersion: {
+    policy: 'appVersion',
+  },
+  updates: {
+    url: `https://u.expo.dev/${easProjectId}`,
+    checkAutomatically: 'ON_ERROR_RECOVERY',
+    fallbackToCacheTimeout: 0,
+  },
   splash: {
-    image: './assets/splash-icon.png',
+    image: './assets/icon.png',
     resizeMode: 'contain',
     backgroundColor: '#1a1030',
   },
   ios: {
+    icon: './assets/icon.png',
     supportsTablet: true,
     bundleIdentifier: 'com.run3d.app',
     buildNumber: '1',
@@ -29,10 +40,16 @@ module.exports = {
     },
   },
   android: {
+    icon: './assets/icon.png',
     softwareKeyboardLayoutMode: 'pan',
     versionCode: 1,
+    config: {
+      googleMaps: {
+        apiKey: process.env.EXPO_PUBLIC_GOOGLE_MAPS_API_KEY ?? '',
+      },
+    },
     adaptiveIcon: {
-      foregroundImage: './assets/adaptive-icon.png',
+      foregroundImage: './assets/icon.png',
       backgroundColor: '#1a1030',
     },
     package: 'com.run3d.app',
@@ -59,10 +76,11 @@ module.exports = {
     ],
     'expo-asset',
     'expo-font',
+    'expo-updates',
   ],
   extra: {
     eas: {
-      projectId: '1ff74de8-1661-4490-864c-06e04f6b99b7',
+      projectId: easProjectId,
     },
   },
 };

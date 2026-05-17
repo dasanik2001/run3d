@@ -198,11 +198,14 @@ $env:EAS_NO_VCS = "1"
 eas update --branch production --message "Run3D update"
 ```
 
-**Or use npm scripts** (sets `EAS_NO_VCS` automatically after `npm install`):
+**Or** set `EAS_NO_VCS=1` in `eas.json` build profiles (already configured in this project).
+
 ```bash
 npm run update:ota
 npm run build:ios:preview
 ```
+
+**Lock file out of sync** (`npm ci` failed on EAS): run `npm install` locally, commit `package-lock.json`, then rebuild.
 
 **Install Git (permanent fix):**
 ```powershell

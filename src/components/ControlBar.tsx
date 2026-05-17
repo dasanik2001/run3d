@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ActivityStatus } from '../types/activity';
 import { colors } from '../theme';
 
@@ -25,8 +26,10 @@ export function ControlBar({
   onReset,
   hasRoute,
 }: Props) {
+  const insets = useSafeAreaInsets();
+
   return (
-    <View style={styles.bar}>
+    <View style={[styles.bar, { bottom: Math.max(insets.bottom, 12) + 16 }]}>
       {status === 'idle' && (
         <Pressable
           style={[styles.btn, styles.primary, isStarting && styles.btnDisabled]}
@@ -90,7 +93,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 16,
     right: 16,
-    bottom: 40,
+    bottom: 0,
     gap: 12,
     zIndex: 100,
     elevation: 100,

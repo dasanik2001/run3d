@@ -20,7 +20,7 @@ export function SavedToast({ activity, onShare }: Props) {
       </Text>
       {onShare && (
         <Pressable style={styles.shareBtn} onPress={onShare}>
-          <Text style={styles.shareText}>Share transparent PNG</Text>
+          <Text style={styles.shareText}>Share Activity</Text>
         </Pressable>
       )}
     </View>

@@ -1,5 +1,12 @@
 import './src/tasks/locationTask';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
+import { StatusBar } from 'expo-status-bar';
+import { ActivityIndicator, StyleSheet, useColorScheme, View } from 'react-native';
+import {
+  initialWindowMetrics,
+  SafeAreaProvider,
+} from 'react-native-safe-area-context';
+import { AppErrorBoundary } from './src/components/AppErrorBoundary';
+import { Screen } from './src/components/Screen';
 import { colors } from './src/theme';
 import { AuthProvider, useAuth } from './src/contexts/AuthContext';
 import { RootActivityNavigator } from './src/navigation/RootActivityNavigator';
@@ -10,9 +17,9 @@ function AppGate() {
 
   if (loading) {
     return (
-      <View style={styles.loading}>
+      <Screen style={styles.loading}>
         <ActivityIndicator size="large" color={colors.orange} />
-      </View>
+      </Screen>
     );
   }
 
@@ -24,10 +31,17 @@ function AppGate() {
 }
 
 export default function App() {
+  const colorScheme = useColorScheme();
+
   return (
-    <AuthProvider>
-      <AppGate />
-    </AuthProvider>
+    <SafeAreaProvider initialMetrics={initialWindowMetrics}>
+      <StatusBar style={colorScheme === 'light' ? 'dark' : 'light'} />
+      <AppErrorBoundary>
+        <AuthProvider>
+          <AppGate />
+        </AuthProvider>
+      </AppErrorBoundary>
+    </SafeAreaProvider>
   );
 }
 

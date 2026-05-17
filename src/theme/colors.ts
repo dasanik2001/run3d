@@ -39,4 +39,8 @@ export const colors = {
   overlay: 'rgba(0, 0, 0, 0.55)',
   mapRoute: '#2dd4bf',
   mapRouteRide: '#fb923c',
+
+  /** Status bar / home-indicator bands (distinct from main content) */
+  safeAreaChromeLight: '#e4e8e9',
+  safeAreaChromeDark: '#071a1e',
 } as const;

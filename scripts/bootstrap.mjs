@@ -12,12 +12,7 @@ const PNG = Buffer.from(
 
 fs.mkdirSync(assetsDir, { recursive: true });
 
-for (const name of [
-  'icon.png',
-  'splash-icon.png',
-  'adaptive-icon.png',
-  'favicon.png',
-]) {
+for (const name of ['icon.png', 'splash-icon.png', 'adaptive-icon.png', 'favicon.png']) {
   const file = path.join(assetsDir, name);
   if (!fs.existsSync(file)) {
     fs.writeFileSync(file, PNG);

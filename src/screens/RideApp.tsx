@@ -5,12 +5,12 @@ import {
   KeyboardAvoidingView,
   Platform,
   Pressable,
-  SafeAreaView,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { Screen } from '../components/Screen';
 import { DestinationSearch } from '../components/DestinationSearch';
 import { EdgeSwipeBack } from '../components/EdgeSwipeBack';
 import { GroupActivityModal } from '../components/GroupActivityModal';
@@ -26,6 +26,7 @@ import {
 } from '../navigation/stackTransition';
 import { formatDistance, formatDuration } from '../utils/geo';
 import { colors } from '../theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const POP_DISTANCE_RATIO = 0.33;
 const POP_VELOCITY = 0.4;
@@ -36,6 +37,7 @@ type Props = {
 };
 
 export function RideApp({ onBack, stackPop }: Props) {
+  const insets = useSafeAreaInsets();
   const { user } = useAuth();
   const displayName = user?.email?.split('@')[0] ?? 'You';
   const userId = user?.id ?? '';
@@ -157,7 +159,7 @@ export function RideApp({ onBack, stackPop }: Props) {
       style={styles.flex}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <SafeAreaView style={styles.flex}>
+      <Screen style={styles.flex} edges={['top', 'left', 'right', 'bottom']}>
         <View style={styles.header}>
           <Pressable onPress={onBack} hitSlop={12}>
             <Text style={styles.back}>← Back</Text>
@@ -212,7 +214,7 @@ export function RideApp({ onBack, stackPop }: Props) {
             </Text>
           )}
         </Pressable>
-      </SafeAreaView>
+      </Screen>
     </KeyboardAvoidingView>
   );
 
@@ -233,16 +235,35 @@ export function RideApp({ onBack, stackPop }: Props) {
           navigating
         />
       )}
-      <SafeAreaView style={styles.navOverlay} pointerEvents="box-none">
-        <View style={styles.navHeader}>
-          <Pressable onPress={endRideAnimated} hitSlop={12}>
-            <Text style={styles.end}>End ride</Text>
-          </Pressable>
-          <GroupInviteButton
-            groupId={groupId}
-            onPress={() => setGroupModalOpen(true)}
-          />
+      <View style={styles.navOverlay} pointerEvents="box-none">
+        <View
+          style={[
+            styles.navHeaderChrome,
+            {
+              paddingTop: insets.top,
+              paddingLeft: insets.left + 12,
+              paddingRight: insets.right + 12,
+            },
+          ]}
+          pointerEvents="box-none"
+        >
+          <View style={styles.navHeader}>
+            <Pressable onPress={endRideAnimated} hitSlop={12}>
+              <Text style={styles.end}>End ride</Text>
+            </Pressable>
+            <GroupInviteButton
+              groupId={groupId}
+              onPress={() => setGroupModalOpen(true)}
+            />
+          </View>
         </View>
+        <View
+          style={[
+            styles.navBody,
+            { paddingLeft: insets.left, paddingRight: insets.right },
+          ]}
+          pointerEvents="box-none"
+        >
         <View style={styles.navPanel} pointerEvents="none">
           <Text style={styles.dest} numberOfLines={2}>
             → {ride.destination?.name}
@@ -273,7 +294,8 @@ export function RideApp({ onBack, stackPop }: Props) {
             </Text>
           )}
         </View>
-      </SafeAreaView>
+        </View>
+      </View>
     </>
   );
 
@@ -403,19 +425,27 @@ const styles = StyleSheet.create({
   },
   disabled: { opacity: 0.6 },
   startBtnText: { color: colors.textOnOrange, fontSize: 17, fontWeight: '800' },
-  navOverlay: { ...StyleSheet.absoluteFillObject },
+  navOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    flexDirection: 'column',
+  },
+  navHeaderChrome: {
+    width: '100%',
+    paddingBottom: 10,
+    backgroundColor: colors.safeAreaChromeDark,
+  },
+  navBody: {
+    flex: 1,
+  },
   navHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingTop: 8,
+    alignItems: 'center',
   },
   end: { color: colors.danger, fontSize: 16, fontWeight: '700' },
   navPanel: {
-    position: 'absolute',
-    left: 16,
-    right: 16,
-    top: 56,
+    marginHorizontal: 16,
+    marginTop: 8,
     backgroundColor: 'rgba(11, 30, 34, 0.92)',
     borderRadius: 14,
     padding: 14,

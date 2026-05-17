@@ -1,4 +1,5 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useLiveClock } from '../hooks/useLiveClock';
 import { formatDuration } from '../utils/geo';
 import { colors } from '../theme';
@@ -18,11 +19,12 @@ export function ActivityPlaybackControls({
   onToggle,
   onRestart,
 }: Props) {
+  const insets = useSafeAreaInsets();
   useLiveClock(playing);
   const elapsed = durationSec * progress;
 
   return (
-    <View style={styles.panel}>
+    <View style={[styles.panel, { bottom: 108 + insets.bottom }]}>
       <View style={styles.row}>
         <Pressable style={styles.btn} onPress={onToggle}>
           <Text style={styles.btnText}>{playing ? 'Pause' : 'Play'}</Text>
@@ -46,7 +48,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 16,
     right: 16,
-    bottom: 108,
+    bottom: 0,
     backgroundColor: 'rgba(11, 30, 34, 0.92)',
     borderRadius: 16,
     padding: 14,

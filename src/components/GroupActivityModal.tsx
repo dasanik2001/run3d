@@ -12,6 +12,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { colors } from '../theme';
 
 type Props = {
@@ -34,6 +35,7 @@ export function GroupActivityModal({
   onLeave,
   rideMode = false,
 }: Props) {
+  const insets = useSafeAreaInsets();
   const [joinCode, setJoinCode] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -103,9 +105,7 @@ export function GroupActivityModal({
   const sheetBottom =
     keyboardHeight > 0
       ? keyboardHeight
-      : Platform.OS === 'ios'
-        ? 28
-        : 16;
+      : Math.max(insets.bottom, Platform.OS === 'ios' ? 28 : 16);
 
   const dismiss = () => {
     Keyboard.dismiss();

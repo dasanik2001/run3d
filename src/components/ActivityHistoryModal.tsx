@@ -9,6 +9,7 @@ import {
   Text,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ModalBackdrop } from './ModalBackdrop';
 import { colors } from '../theme';
 import type { ActivitySummary, SavedActivity } from '../types/activity';
@@ -36,6 +37,7 @@ export function ActivityHistoryModal({
   onSelectActivity,
   onShareActivity,
 }: Props) {
+  const insets = useSafeAreaInsets();
   const [summaries, setSummaries] = useState<ActivitySummary[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -71,7 +73,7 @@ export function ActivityHistoryModal({
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
       <ModalBackdrop onDismiss={onClose} style={styles.backdrop}>
-        <View style={styles.sheet}>
+        <View style={[styles.sheet, { paddingBottom: 32 + insets.bottom }]}>
           <View style={styles.header}>
             <Text style={styles.title}>Saved activities</Text>
             <Pressable onPress={onClose} hitSlop={12}>
