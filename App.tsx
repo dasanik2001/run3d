@@ -1,26 +1,40 @@
 import './src/tasks/locationTask';
+import { useEffect, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, StyleSheet, useColorScheme, View } from 'react-native';
+import { StyleSheet, useColorScheme, View } from 'react-native';
+import { colors } from './src/theme';
 import {
   initialWindowMetrics,
   SafeAreaProvider,
 } from 'react-native-safe-area-context';
 import { AppErrorBoundary } from './src/components/AppErrorBoundary';
-import { Screen } from './src/components/Screen';
-import { colors } from './src/theme';
+import { ActivityBootSplash } from './src/components/ActivityBootSplash';
 import { AuthProvider, useAuth } from './src/contexts/AuthContext';
 import { RootActivityNavigator } from './src/navigation/RootActivityNavigator';
 import { AuthScreen } from './src/screens/AuthScreen';
 
+/** Avoid a one-frame flash of the boot splash when auth resolves instantly. */
+const SPLASH_DELAY_MS = 120;
+
 function AppGate() {
   const { user, loading } = useAuth();
+  const [showSplash, setShowSplash] = useState(false);
+
+  useEffect(() => {
+    if (!loading) {
+      setShowSplash(false);
+      return;
+    }
+    const id = setTimeout(() => setShowSplash(true), SPLASH_DELAY_MS);
+    return () => clearTimeout(id);
+  }, [loading]);
+
+  if (loading && showSplash) {
+    return <ActivityBootSplash />;
+  }
 
   if (loading) {
-    return (
-      <Screen style={styles.loading}>
-        <ActivityIndicator size="large" color={colors.orange} />
-      </Screen>
-    );
+    return <View style={styles.holding} />;
   }
 
   if (!user) {
@@ -46,10 +60,8 @@ export default function App() {
 }
 
 const styles = StyleSheet.create({
-  loading: {
+  holding: {
     flex: 1,
     backgroundColor: colors.bg,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
 });

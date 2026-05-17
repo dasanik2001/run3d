@@ -320,7 +320,7 @@ export function RideApp({
             ) : (
               <View style={styles.headerSpacer} />
             )}
-            <Text style={styles.headerTitle}>Ready to ?</Text>
+            <Text style={styles.headerTitle}>Ready to roll?</Text>
             <GroupInviteButton
               groupId={groupId}
               onPress={() => setGroupModalOpen(true)}

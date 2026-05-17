@@ -69,7 +69,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const storedDev = devBypass ? await loadDevUser() : null;
         if (storedDev) {
           setDevUser(storedDev);
-          await bindUserData(storedDev);
+          setLoading(false);
+          void bindUserData(storedDev);
           return;
         }
 
@@ -83,7 +84,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return;
         }
         setSession(data.session);
-        await bindUserData(data.session?.user ?? null);
+        setLoading(false);
+        void bindUserData(data.session?.user ?? null);
       } catch (e) {
         console.warn('[Run3D] auth init failed', e);
       } finally {
