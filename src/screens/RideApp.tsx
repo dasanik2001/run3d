@@ -2,16 +2,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Animated,
-  KeyboardAvoidingView,
+  Keyboard,
+  type KeyboardEvent,
   Platform,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
-import { Screen } from '../components/Screen';
 import { DestinationSearch } from '../components/DestinationSearch';
+import { RideSetupMap } from '../components/RideSetupMap';
 import { EdgeSwipeBack } from '../components/EdgeSwipeBack';
 import { GroupActivityModal } from '../components/GroupActivityModal';
 import { GroupInviteButton, GroupInviteHint } from '../components/GroupInviteButton';
@@ -30,6 +33,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 const POP_DISTANCE_RATIO = 0.33;
 const POP_VELOCITY = 0.4;
+const SETUP_HEADER_BODY = 58;
+const SETUP_SHEET_FRACTION = 0.5;
 
 type Props = {
   onBack: () => void;
@@ -38,6 +43,50 @@ type Props = {
 
 export function RideApp({ onBack, stackPop }: Props) {
   const insets = useSafeAreaInsets();
+  const { height: windowHeight } = useWindowDimensions();
+  const setupHeaderH = insets.top + SETUP_HEADER_BODY;
+  const setupBodyH = Math.max(0, windowHeight - setupHeaderH);
+  const setupSheetH = setupBodyH * SETUP_SHEET_FRACTION;
+  const setupScrollRef = useRef<ScrollView>(null);
+  const keyboardLift = useRef(new Animated.Value(0)).current;
+
+  const dismissSetupKeyboard = useCallback(() => {
+    Keyboard.dismiss();
+  }, []);
+
+  useEffect(() => {
+    const showEvent =
+      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent =
+      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+
+    const animateLift = (toValue: number, duration: number) => {
+      Animated.timing(keyboardLift, {
+        toValue,
+        duration,
+        useNativeDriver: false,
+      }).start();
+    };
+
+    const onShow = (e: KeyboardEvent) => {
+      const lift = Math.max(0, e.endCoordinates.height - insets.bottom);
+      animateLift(lift, Platform.OS === 'ios' ? e.duration : 250);
+      requestAnimationFrame(() => {
+        setupScrollRef.current?.scrollToEnd({ animated: true });
+      });
+    };
+
+    const onHide = (e: KeyboardEvent) => {
+      animateLift(0, Platform.OS === 'ios' ? (e.duration ?? 250) : 250);
+    };
+
+    const showSub = Keyboard.addListener(showEvent, onShow);
+    const hideSub = Keyboard.addListener(hideEvent, onHide);
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, [insets.bottom, keyboardLift]);
   const { user } = useAuth();
   const displayName = user?.email?.split('@')[0] ?? 'You';
   const userId = user?.id ?? '';
@@ -154,68 +203,129 @@ export function RideApp({ onBack, stackPop }: Props) {
     outputRange: [SCREEN_WIDTH, 0],
   });
 
+  const setupDestination = useMemo(
+    () =>
+      ride.destination
+        ? {
+            latitude: ride.destination.latitude,
+            longitude: ride.destination.longitude,
+          }
+        : null,
+    [ride.destination],
+  );
+
   const setupContent = (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
-      <Screen style={styles.flex} edges={['top', 'left', 'right', 'bottom']}>
-        <View style={styles.header}>
-          <Pressable onPress={onBack} hitSlop={12}>
-            <Text style={styles.back}>← Back</Text>
-          </Pressable>
-          <Text style={styles.headerTitle}>Go for a ride</Text>
-          <GroupInviteButton
-            groupId={groupId}
-            onPress={() => setGroupModalOpen(true)}
-          />
-        </View>
-
-        <View style={styles.startBox}>
-          <Text style={styles.startLabel}>Start</Text>
-          <Text style={styles.startValue}>Current location</Text>
-          <Pressable onPress={() => void ride.refreshStart()}>
-            <Text style={styles.refresh}>Refresh GPS</Text>
-          </Pressable>
-        </View>
-
-        <GroupInviteHint groupId={groupId} inviteCode={inviteCode} />
-
-        {ride.isGroupDestination && ride.groupPlan && (
-          <View style={styles.groupDestBanner}>
-            <Text style={styles.groupDestTitle}>Group destination</Text>
-            <Text style={styles.groupDestSub} numberOfLines={2}>
-              Set by {ride.groupPlan.setByName}
-              {ride.waitingForGroupStart
-                ? ' · Waiting for someone to start the ride'
-                : ''}
-            </Text>
-          </View>
-        )}
-
-        <DestinationSearch
-          currentLocation={ride.start}
-          onSelect={ride.setDestination}
-          selectedName={ride.destination?.name ?? null}
-        />
-
-        {ride.error && <Text style={styles.error}>{ride.error}</Text>}
-
-        <Pressable
-          style={[styles.startBtn, ride.loading && styles.disabled]}
-          disabled={ride.loading || !ride.destination || !ride.start}
-          onPress={() => void ride.beginNavigation()}
+    <View style={styles.flex}>
+      <RideSetupMap
+        start={ride.start}
+        destination={setupDestination}
+        onMapPress={dismissSetupKeyboard}
+      />
+      <View style={styles.setupOverlay} pointerEvents="box-none">
+        <View
+          style={[
+            styles.setupHeaderChrome,
+            {
+              paddingTop: insets.top,
+              paddingLeft: insets.left + 12,
+              paddingRight: insets.right + 12,
+            },
+          ]}
+          pointerEvents="auto"
         >
-          {ride.loading ? (
-            <ActivityIndicator color={colors.textOnOrange} />
-          ) : (
-            <Text style={styles.startBtnText}>
-              {groupId ? 'Start ride for group' : 'Start navigation'}
-            </Text>
+          <View style={styles.header}>
+            <Pressable onPress={onBack} hitSlop={12}>
+              <Text style={styles.back}>← Back</Text>
+            </Pressable>
+            <Text style={styles.headerTitle}>Go for a ride</Text>
+            <GroupInviteButton
+              groupId={groupId}
+              onPress={() => setGroupModalOpen(true)}
+            />
+          </View>
+        </View>
+
+        <View style={styles.setupMapTouch} pointerEvents="none" />
+
+        <Animated.View
+          style={[
+            styles.setupBottom,
+            {
+              height: setupSheetH,
+              bottom: keyboardLift,
+              paddingLeft: insets.left,
+              paddingRight: insets.right,
+            },
+          ]}
+          pointerEvents="box-none"
+        >
+          <ScrollView
+            ref={setupScrollRef}
+            style={styles.setupScroll}
+            contentContainerStyle={[
+              styles.setupScrollContent,
+              {
+                paddingLeft: 16,
+                paddingRight: 16,
+                paddingBottom: Math.max(insets.bottom, 12) + 8,
+              },
+            ]}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            showsVerticalScrollIndicator={false}
+            bounces={false}
+            nestedScrollEnabled
+          >
+          <View style={styles.panelCard}>
+            <Text style={styles.startLabel}>Start</Text>
+            <Text style={styles.startValue}>Current location</Text>
+            <Pressable onPress={() => void ride.refreshStart()}>
+              <Text style={styles.refresh}>Refresh GPS</Text>
+            </Pressable>
+          </View>
+
+          <GroupInviteHint groupId={groupId} inviteCode={inviteCode} />
+
+          {ride.isGroupDestination && ride.groupPlan && (
+            <View style={[styles.panelCard, styles.groupDestBanner]}>
+              <Text style={styles.groupDestTitle}>Group destination</Text>
+              <Text style={styles.groupDestSub} numberOfLines={2}>
+                Set by {ride.groupPlan.setByName}
+                {ride.waitingForGroupStart
+                  ? ' · Waiting for someone to start the ride'
+                  : ''}
+              </Text>
+            </View>
           )}
-        </Pressable>
-      </Screen>
-    </KeyboardAvoidingView>
+
+          <View style={styles.panelCard}>
+            <DestinationSearch
+              currentLocation={ride.start}
+              onSelect={ride.setDestination}
+              selectedName={ride.destination?.name ?? null}
+              overlay
+            />
+          </View>
+
+          {ride.error && <Text style={styles.error}>{ride.error}</Text>}
+
+          <Pressable
+            style={[styles.startBtn, ride.loading && styles.disabled]}
+            disabled={ride.loading || !ride.destination || !ride.start}
+            onPress={() => void ride.beginNavigation()}
+          >
+            {ride.loading ? (
+              <ActivityIndicator color={colors.textOnOrange} />
+            ) : (
+              <Text style={styles.startBtnText}>
+                {groupId ? 'Start ride for group' : 'Start navigation'}
+              </Text>
+            )}
+          </Pressable>
+          </ScrollView>
+        </Animated.View>
+      </View>
+    </View>
   );
 
   const navContent = (
@@ -356,24 +466,54 @@ const styles = StyleSheet.create({
     shadowRadius: 10,
     elevation: 12,
   },
+  setupOverlay: {
+    ...StyleSheet.absoluteFillObject,
+    flexDirection: 'column',
+  },
+  setupHeaderChrome: {
+    backgroundColor: colors.safeAreaChromeDark,
+    paddingBottom: 10,
+    flexShrink: 0,
+  },
+  /** Map pass-through above the floating form sheet */
+  setupMapTouch: {
+    flex: 1,
+    minHeight: 0,
+  },
+  /** 50% form sheet — lifts above keyboard when typing */
+  setupBottom: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    overflow: 'hidden',
+    backgroundColor: colors.bg,
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    borderTopWidth: 1,
+    borderColor: colors.border,
+  },
+  setupScroll: {
+    flex: 1,
+  },
+  setupScrollContent: {
+    paddingTop: 8,
+    gap: 10,
+    flexGrow: 1,
+  },
+  panelCard: {
+    backgroundColor: 'rgba(11, 30, 34, 0.92)',
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+  },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
   },
   back: { color: colors.tealLight, fontSize: 16, fontWeight: '600' },
   headerTitle: { color: colors.text, fontSize: 18, fontWeight: '800' },
-  startBox: {
-    marginHorizontal: 16,
-    padding: 14,
-    backgroundColor: colors.surface,
-    borderRadius: 12,
-    marginBottom: 8,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
   startLabel: {
     color: colors.textMuted,
     fontSize: 11,
@@ -383,12 +523,7 @@ const styles = StyleSheet.create({
   startValue: { color: colors.text, fontSize: 16, fontWeight: '600', marginTop: 4 },
   refresh: { color: colors.tealLight, fontSize: 13, marginTop: 8, fontWeight: '600' },
   groupDestBanner: {
-    marginHorizontal: 16,
-    marginBottom: 8,
-    padding: 12,
-    backgroundColor: colors.orangeDim,
-    borderRadius: 12,
-    borderWidth: 1,
+    backgroundColor: 'rgba(249, 115, 22, 0.22)',
     borderColor: colors.orangeGlow,
   },
   groupDestTitle: {
@@ -407,12 +542,10 @@ const styles = StyleSheet.create({
   error: {
     color: '#fecdd3',
     textAlign: 'center',
-    marginHorizontal: 16,
-    marginBottom: 8,
+    marginBottom: 4,
   },
   startBtn: {
-    marginHorizontal: 16,
-    marginBottom: 24,
+    marginTop: 4,
     backgroundColor: colors.orange,
     paddingVertical: 16,
     borderRadius: 14,

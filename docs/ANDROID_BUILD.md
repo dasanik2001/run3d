@@ -14,8 +14,8 @@ Android **release/preview** builds embed `react-native-maps` with **Google Maps*
 
 **Fix:**
 
-1. [Google Cloud Console](https://console.cloud.google.com/) → create project → enable **Maps SDK for Android**.
-2. Create an API key (restrict to Android + your package `com.run3d.app`).
+1. [Google Cloud Console](https://console.cloud.google.com/) → create project → enable **Maps SDK for Android**, **Places API**, and **Geocoding API** (destination search uses the same key).
+2. Create an API key (restrict to Android + your package `com.run3d.app` for the SDK; allow Places + Geocoding for server-style HTTP from the app).
 3. Add to EAS (used at build time):
 
 ```bash

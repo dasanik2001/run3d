@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  FlatList,
+  Keyboard,
+  Platform,
   Pressable,
   StyleSheet,
   Text,
@@ -20,20 +21,50 @@ type Props = {
   onSelect: (place: PlaceResult) => void;
   selectedName: string | null;
   currentLocation: LatLng | null;
+  /** When true, styles for use inside a map overlay card (no outer margins). */
+  overlay?: boolean;
 };
 
 export function DestinationSearch({
   onSelect,
   selectedName,
   currentLocation,
+  overlay = false,
 }: Props) {
+  const inputRef = useRef<TextInput>(null);
   const [query, setQuery] = useState('');
   const [results, setResults] = useState<PlaceResult[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [searchOpen, setSearchOpen] = useState(true);
+
+  const dismissSearch = useCallback(() => {
+    Keyboard.dismiss();
+    inputRef.current?.blur();
+    setSearchOpen(false);
+    setResults([]);
+    setQuery('');
+    setError(null);
+  }, []);
 
   useEffect(() => {
-    if (query.trim().length < 2) {
+    if (selectedName) {
+      dismissSearch();
+    } else {
+      setSearchOpen(true);
+    }
+  }, [selectedName, dismissSearch]);
+
+  useEffect(() => {
+    const event = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const sub = Keyboard.addListener(event, () => {
+      inputRef.current?.blur();
+    });
+    return () => sub.remove();
+  }, []);
+
+  useEffect(() => {
+    if (!searchOpen || query.trim().length < 2) {
       setResults([]);
       return;
     }
@@ -51,58 +82,86 @@ export function DestinationSearch({
     }, 400);
 
     return () => clearTimeout(id);
-  }, [query, currentLocation?.latitude, currentLocation?.longitude]);
+  }, [query, searchOpen, currentLocation?.latitude, currentLocation?.longitude]);
+
+  const pickPlace = (item: PlaceResult) => {
+    dismissSearch();
+    onSelect(item);
+  };
 
   return (
-    <View style={styles.wrap}>
+    <View style={overlay ? styles.wrapOverlay : styles.wrap}>
       <Text style={styles.label}>Destination</Text>
-      <TextInput
-        style={styles.input}
-        placeholder="Search address or place…"
-        placeholderTextColor={colors.textMuted}
-        value={query}
-        onChangeText={setQuery}
-      />
-      {currentLocation && (
-        <Text style={styles.sortHint}>Sorted nearest to you</Text>
-      )}
-      {selectedName && (
-        <Text style={styles.selected} numberOfLines={2}>
-          Selected: {selectedName}
-        </Text>
-      )}
-      {loading && <ActivityIndicator color={colors.orange} style={styles.loader} />}
-      {error && <Text style={styles.error}>{error}</Text>}
-      {!loading && results.length > 0 && results.length < MIN_PLACE_SUGGESTIONS && (
-        <Text style={styles.fewHint}>
-          Showing {results.length} match{results.length === 1 ? '' : 'es'} — try a
-          broader search for more options
-        </Text>
-      )}
-      <FlatList
-        data={results}
-        keyExtractor={(item) => item.id}
-        keyboardShouldPersistTaps="handled"
-        style={styles.list}
-        ListEmptyComponent={
-          !loading && query.trim().length >= 2 ? (
-            <Text style={styles.empty}>No places found. Try different keywords.</Text>
-          ) : null
-        }
-        renderItem={({ item, index }) => (
-          <Pressable style={styles.row} onPress={() => onSelect(item)}>
-            <Text style={styles.rowIndex}>{index + 1}</Text>
-            <Text style={styles.rowText} numberOfLines={2}>
-              {item.name}
-            </Text>
-            {item.distanceM != null && (
-              <Text style={styles.rowDistance}>
-                {formatDistance(item.distanceM)}
+
+      {selectedName && !searchOpen ? (
+        <Pressable
+          style={styles.selectedRow}
+          onPress={() => setSearchOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel="Change destination"
+        >
+          <Text style={styles.selected} numberOfLines={2}>
+            {selectedName}
+          </Text>
+          <Text style={styles.change}>Change</Text>
+        </Pressable>
+      ) : (
+        <>
+          <TextInput
+            ref={inputRef}
+            style={styles.input}
+            placeholder="Search address or place…"
+            placeholderTextColor={colors.textMuted}
+            value={query}
+            onChangeText={setQuery}
+            returnKeyType="search"
+            blurOnSubmit
+            onSubmitEditing={() => Keyboard.dismiss()}
+          />
+          {currentLocation && searchOpen && (
+            <Text style={styles.sortHint}>Sorted nearest to you</Text>
+          )}
+          {loading && (
+            <ActivityIndicator color={colors.orange} style={styles.loader} />
+          )}
+          {error && <Text style={styles.error}>{error}</Text>}
+          {!loading &&
+            results.length > 0 &&
+            results.length < MIN_PLACE_SUGGESTIONS && (
+              <Text style={styles.fewHint}>
+                Showing {results.length} match
+                {results.length === 1 ? '' : 'es'} — try a broader search for more
+                options
               </Text>
             )}
-          </Pressable>
-        )}
-      />
+          {searchOpen && (
+            <View style={styles.list}>
+              {!loading && query.trim().length >= 2 && results.length === 0 ? (
+                <Text style={styles.empty}>
+                  No places found. Try different keywords.
+                </Text>
+              ) : null}
+              {results.map((item, index) => (
+                <Pressable
+                  key={item.id}
+                  style={styles.row}
+                  onPress={() => pickPlace(item)}
+                >
+                  <Text style={styles.rowIndex}>{index + 1}</Text>
+                  <Text style={styles.rowText} numberOfLines={2}>
+                    {item.name}
+                  </Text>
+                  {item.distanceM != null && (
+                    <Text style={styles.rowDistance}>
+                      {formatDistance(item.distanceM)}
+                    </Text>
+                  )}
+                </Pressable>
+              ))}
+            </View>
+          )}
+        </>
+      )}
     </View>
   );
 }
@@ -112,6 +171,9 @@ const styles = StyleSheet.create({
     flex: 1,
     marginHorizontal: 16,
   },
+  wrapOverlay: {
+    flexGrow: 0,
+  },
   label: {
     color: colors.textMuted,
     fontSize: 12,
@@ -120,7 +182,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   input: {
-    backgroundColor: colors.surface,
+    backgroundColor: colors.bg,
     borderWidth: 1,
     borderColor: colors.borderMuted,
     borderRadius: 12,
@@ -133,10 +195,26 @@ const styles = StyleSheet.create({
     fontSize: 11,
     marginTop: 6,
   },
+  selectedRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    backgroundColor: colors.bg,
+    borderWidth: 1,
+    borderColor: colors.tealGlow,
+    borderRadius: 12,
+    padding: 14,
+  },
   selected: {
-    color: colors.tealMuted,
-    fontSize: 13,
-    marginTop: 8,
+    flex: 1,
+    color: colors.text,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  change: {
+    color: colors.tealLight,
+    fontSize: 14,
+    fontWeight: '700',
   },
   loader: {
     marginTop: 12,
@@ -160,7 +238,6 @@ const styles = StyleSheet.create({
   },
   list: {
     marginTop: 8,
-    maxHeight: 320,
   },
   row: {
     flexDirection: 'row',
